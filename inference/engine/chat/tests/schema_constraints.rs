@@ -373,6 +373,50 @@ fn bounded_numbers_stay_within_bounds_as_doubles() {
     assert!(output.accepts(&prepared, "999999999999999999"));
 }
 
+/// Identifiers and nanosecond timestamps fill 64 bits; a number held to fewer
+/// digits is cut to another valid one.
+#[test]
+fn integers_take_every_64_bit_value() {
+    let mut output = JsonOutput::new();
+    let least = i64::MIN.to_string();
+    let greatest = u64::MAX.to_string();
+    let snowflake = "1234567890123456789";
+    let cases = [
+        (
+            json!({"type": "integer"}),
+            vec![snowflake, &least, &greatest],
+            vec!["01", "1.5"],
+        ),
+        (
+            json!({"type": "integer", "minimum": 0}),
+            vec!["0", snowflake, &greatest],
+            vec!["-1", "-1234567890123456789"],
+        ),
+        (
+            json!({"type": "integer", "minimum": i64::MIN, "maximum": i64::MAX}),
+            vec![snowflake, &least, "9223372036854775807"],
+            vec!["-9223372036854775809", "9223372036854775808"],
+        ),
+        (
+            json!({"type": "integer", "minimum": 0, "maximum": u64::MAX}),
+            vec!["12345678901234567890", &greatest],
+            vec!["18446744073709551616"],
+        ),
+        // A whole number keeps its magnitude where its type is not integer.
+        (json!({"type": "number"}), vec![snowflake], vec![]),
+    ];
+    for (schema, accepted, rejected) in cases {
+        let prepared = output.prepare(schema.clone());
+        assert!(relaxations(&prepared).is_empty(), "{schema}");
+        for text in accepted {
+            assert!(output.accepts(&prepared, text), "{schema} rejects {text}");
+        }
+        for text in rejected {
+            assert!(!output.accepts(&prepared, text), "{schema} admits {text}");
+        }
+    }
+}
+
 #[test]
 fn strings_are_always_valid_json() {
     let mut output = JsonOutput::new();

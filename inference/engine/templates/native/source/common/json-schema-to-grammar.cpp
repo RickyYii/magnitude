@@ -343,8 +343,11 @@ static std::optional<std::string> magnitude_range(const std::optional<magnitude_
 std::optional<std::string> json_schema_numeric_range(const common_chat_schema_numeric & bounds, bool integral) {
     // Validators compare decimals as doubles. Decimals of at most 15 digits
     // read back as distinct doubles, so one within the bounds stays within
-    // them as a double; integers of at most 18 digits are read exactly.
-    const size_t budget = integral ? 18 : 15;
+    // them as a double. Integers get the digits of every 64-bit integer, which
+    // serde_json reads exactly; a longer one reads as its nearest double, still within
+    // an inclusive bound.
+    const size_t positive_budget = integral ? 20 : 15;
+    const size_t negative_budget = integral ? 19 : 15;
     auto magnitude = [](const common_chat_numeric_bound & bound) {
         return magnitude_bound{ bound.value.integer, bound.value.fraction, bound.exclusive };
     };
@@ -363,7 +366,7 @@ std::optional<std::string> json_schema_numeric_range(const common_chat_schema_nu
         if (maximum) {
             high = magnitude(*maximum);
         }
-        if (auto range = magnitude_range(low, high, integral, budget)) {
+        if (auto range = magnitude_range(low, high, integral, positive_budget)) {
             alternatives.push_back(*range);
         }
     }
@@ -378,7 +381,7 @@ std::optional<std::string> json_schema_numeric_range(const common_chat_schema_nu
         if (minimum) {
             high = magnitude(*minimum);
         }
-        if (auto range = magnitude_range(low, high, integral, budget)) {
+        if (auto range = magnitude_range(low, high, integral, negative_budget)) {
             alternatives.push_back("\"-\" " + *range);
         }
     }
@@ -404,7 +407,7 @@ static const std::string UUID_TEXT = "[0-9a-fA-F]{8} \"-\" [0-9a-fA-F]{4} \"-\" 
 static std::unordered_map<std::string, BuiltinRule> PRIMITIVE_RULES = {
     {"boolean", {"(\"true\" | \"false\")", {}}},
     {"decimal-part", {"[0-9]{1,16}", {}}},
-    {"integral-part", {"[0] | [1-9] [0-9]{0,15}", {}}},
+    {"integral-part", {"[0] | [1-9] [0-9]{0,19}", {}}},  // 20 digits write every 64-bit integer
     {"number", {"(\"-\"? integral-part) (\".\" decimal-part)? ([eE] [-+]? integral-part)?", {"integral-part", "decimal-part"}}},
     {"integer", {"(\"-\"? integral-part)", {"integral-part"}}},
     {"value", {"object | array | string | number | boolean | null", {"object", "array", "string", "number", "boolean", "null"}}},

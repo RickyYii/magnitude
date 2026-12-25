@@ -384,6 +384,12 @@ characters a rule name cannot hold (`天气` and `城市`, `A_B` and `A B`) coll
 Equivalent definitions still share their rules: those that write the same grammar and whose
 references lead to equivalent definitions, also when they refer to themselves or to each other.
 
+Patch 0066 lets an integer take the digits of every 64-bit integer. Integers, and the whole part of
+numbers, were held to 16 digits, or 18 for an integer with bounds, and at the last one the grammar
+left only the end of the value: a 19-digit identifier or nanosecond timestamp became another number,
+valid under the schema. They now take 20 digits (19 after the sign of a bounded integer), as far as
+`serde_json` keeps integers exact. Numbers with bounds keep their 15 digits (patch 0019).
+
 To refresh the extraction, use the provenance record and patch series in a maintainer workflow,
 then check in the resulting patched sources. Source preparation is deliberately not part of a
 consumer build.
